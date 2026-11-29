@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 状态圆环 + 减号（GhostLock 同款意象，橙色） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp"
+    android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#00000000"
+        android:strokeColor="#F5A623" android:strokeWidth="11"
+        android:pathData="M48,8 A40,40 0 1,1 47.9,8" />
+    <path android:fillColor="#F5A623"
+        android:pathData="M28,41 h40 a4,4 0 0,1 0,8 h-40 a4,4 0 0,1 0,-8 z" />
+</vector>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 状态圆环 + 闪电（蓝色，执行中） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp"
+    android:viewportWidth="96" android:viewportHeight="96">
+    <path android:fillColor="#00000000"
+        android:strokeColor="#4285F4" android:strokeWidth="11"
+        android:pathData="M48,8 A40,40 0 1,1 47.9,8" />
+    <path android:fillColor="#4285F4"
+        android:pathData="M53,22 L33,52 h12 l-4,22 L63,44 H51 z" />
+</vector>

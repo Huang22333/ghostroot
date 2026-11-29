@@ -1,0 +1,94 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '发布版本号（如 v1.10）'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # GitHub runner 预装 Android SDK；不用 setup-android action
+      # （它的 sdkmanager 会尝试装已废弃的 "tools" 包而失败）
+      - name: Install Android SDK components
+        run: |
+          set -e
+          export ANDROID_HOME=/usr/local/lib/android/sdk
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKM" ] || SDKM=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | head -1)
+          echo "sdkmanager: $SDKM"
+          yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+          "$SDKM" --install "platforms;android-34" "build-tools;34.0.0" 2>&1 | tail -3
+          echo "--- installed ---"
+          ls "$ANDROID_HOME/build-tools"
+          [ -f "$ANDROID_HOME/platforms/android-34/android.jar" ]
+
+      - name: Build & sign APK
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEYSTORE_PATH: "keystore/release.jks"
+        run: |
+          set -e
+          VER="${GITHUB_REF_NAME}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VER="${{ github.event.inputs.tag }}"
+          fi
+          ./build.sh "GhostRoot-${VER}.apk"
+
+      - name: Verify signature
+        run: |
+          VER="${GITHUB_REF_NAME}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VER="${{ github.event.inputs.tag }}"
+          fi
+          APK="build/GhostRoot-${VER}.apk"
+          $ANDROID_HOME/build-tools/34.0.0/apksigner verify --print-certs "$APK"
+          $ANDROID_HOME/build-tools/34.0.0/aapt2 dump badging "$APK" | head -3
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name }}
+          name: GhostRoot ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          body: |
+            ## GhostRoot ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.tag || github.ref_name }}
+
+            CVE-2026-98260 临时 Root 工具（Android / ARM64）
+
+            ### 使用
+            1. 安装并启动 [Shizuku](https://github.com/RikkaApps/Shizuku)，授予本应用授权
+            2. **重启后第一次运行**（冷机成功率最高）→ 点「一键 Root」
+            3. 成功后自动加载 KernelSU、验证、清理
+
+            ### 说明
+            - 临时 root：重启即失效，不写入任何分区，BL 保持锁定
+            - 需要 Shizuku：漏洞利用层依赖 tracefs kprobe，只有 shell 身份可用
+            - khleak 的 profile 按机型内核 build 硬编码，仅支持对应机型
+
+            ⚠️ 仅供安全研究与自有设备测试，风险自负。
+          files: build/GhostRoot-*.apk
